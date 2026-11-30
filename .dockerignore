@@ -1,0 +1,15 @@
+.git
+.local
+.skillpath-cache
+**/node_modules
+**/dist
+**/coverage
+**/.env
+**/.env.*
+.env
+.env.*
+**/*.log
+server/test
+server/uploads
+client/dev.js
+server/scripts/localDatabase.js

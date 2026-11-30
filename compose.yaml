@@ -1,0 +1,41 @@
+services:
+  app:
+    build: .
+    restart: unless-stopped
+    init: true
+    env_file: .env.production
+    environment:
+      NODE_ENV: production
+      PORT: 4000
+      TRUST_PROXY_HOPS: 1
+      SKILLPATH_DOMAIN: "${SKILLPATH_DOMAIN:?Set SKILLPATH_DOMAIN in .env.production}"
+    expose:
+      - "4000"
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    stop_grace_period: 12s
+  proxy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      app:
+        condition: service_healthy
+    environment:
+      SKILLPATH_DOMAIN: "${SKILLPATH_DOMAIN:?Set SKILLPATH_DOMAIN in .env.production}"
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - skillpath-caddy-data:/data
+      - skillpath-caddy-config:/config
+volumes:
+  skillpath-caddy-data:
+  skillpath-caddy-config:
+
