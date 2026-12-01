@@ -2,38 +2,17 @@ import { randomUUID } from 'node:crypto';
 import Stripe from 'stripe';
 import { Router, raw } from 'express';
 import { z } from 'zod';
-import { CheckoutOrder, DemoTransaction, Enrollment, ReportTransaction } from '../models/index.js';
+import { CheckoutOrder } from '../models/index.js';
 import { HttpError, id, input, ok, requireUser } from '../middleware/http.js';
-import { findCourse } from './curriculum.js';
-import { grantCourse } from '../routes/courses.js';
-import { publishedReport } from '../routes/reports.js';
 import { checkoutPriceInput, quote } from './pricing.js';
+import { grantPurchase, ownsPurchase, purchaseKinds, purchaseState, revokePurchase } from './purchaseAccess.js';
 
-const purchaseKinds = {
-  course: { find: findCourse, Model: DemoTransaction, field: 'course', back: '/checkout/' },
-  report: { find: publishedReport, Model: ReportTransaction, field: 'report', back: '/business-reports/' },
-};
+const referenceFor = order => 'STRIPE-' + order._id;
 const paidEvents = new Set(['checkout.session.completed', 'checkout.session.async_payment_succeeded']);
 
 export function stripeCheckout(config, stripe = new Stripe(config.STRIPE_SECRET_KEY, { timeout: 8000, maxNetworkRetries: 2 })) {
   const router = Router();
   const live = config.STRIPE_SECRET_KEY.includes('_live_');
-  function key(order) {
-    return {
-      user: order.user, [purchaseKinds[order.kind].field]: order.item,
-      requestId: order.attempt, reference: 'STRIPE-' + order._id,
-    };
-  }
-  async function refund(order) {
-    const model = purchaseKinds[order.kind].Model;
-    await model.updateOne(key(order), { $set: { status: 'refunded' } });
-    if (order.kind === 'course') {
-      await Enrollment.updateOne({ user: order.user, course: order.item, transactionReference: key(order).reference }, {
-        $set: { status: 'revoked' },
-      });
-    }
-  }
-
   async function fulfil(session, refunded = false) {
     const orderId = session.metadata?.skillpathOrder;
     if (typeof orderId !== 'string' || !/^[a-f\d]{24}$/i.test(orderId)) return;
@@ -46,7 +25,7 @@ export function stripeCheckout(config, stripe = new Stripe(config.STRIPE_SECRET_
       const revoked = await CheckoutOrder.findOneAndUpdate({ _id: order._id, attempt: order.attempt }, {
         $set: { state: 'refunded', sessionId: session.id },
       }, { new: true }).lean();
-      if (revoked) await refund(revoked);
+      if (revoked) await revokePurchase(revoked, referenceFor(revoked));
       return;
     }
     const settled = session.payment_status === 'paid' || (order.amount === 0 && session.payment_status === 'no_payment_required');
@@ -56,22 +35,8 @@ export function stripeCheckout(config, stripe = new Stripe(config.STRIPE_SECRET_
     }, { new: true }).lean() ?? await CheckoutOrder.findOne({ _id: order._id, attempt: order.attempt, state: 'paid' }).lean();
     if (!accepted) return;
 
-    const match = key(accepted);
-    const { Model } = purchaseKinds[accepted.kind];
-    let transaction;
-    try {
-      transaction = await Model.findOneAndUpdate(match, { $setOnInsert: {
-        status: 'paid', amount: accepted.amount, currency: accepted.currency,
-      } }, { upsert: true, new: true, runValidators: true }).lean();
-    } catch (error) {
-      if (error.code !== 11000) throw error;
-      transaction = await Model.findOne(match).lean();
-      if (!transaction) throw error;
-    }
-    if (accepted.kind === 'course' && transaction.status === 'paid') {
-      await grantCourse({ user: accepted.user, course: accepted.item }, transaction);
-    }
-    if (await CheckoutOrder.exists({ _id: accepted._id, state: 'refunded' })) await refund(accepted);
+    await grantPurchase(accepted, referenceFor(accepted));
+    if (await CheckoutOrder.exists({ _id: accepted._id, state: 'refunded' })) await revokePurchase(accepted, referenceFor(accepted));
   }
 
   const webhook = Router();
@@ -95,27 +60,17 @@ export function stripeCheckout(config, stripe = new Stripe(config.STRIPE_SECRET_
   router.get('/orders/:id', async (req, res) => {
     const order = await CheckoutOrder.findOne({ _id: id(req.params.id), user: req.user._id }).lean();
     if (!order) throw new HttpError(404, 'Order not found.');
-    const transaction = await purchaseKinds[order.kind].Model.findOne(key(order)).lean();
-    const enrolled = order.kind !== 'course' || Boolean(await Enrollment.exists({
-      user: order.user, course: order.item, status: 'active', paymentStatus: 'paid',
-    }));
-    const state = order.state === 'refunded' ? 'refunded' : transaction?.status === 'paid' && enrolled ? 'paid' : 'pending';
+    const state = await purchaseState(order, referenceFor(order));
     ok(res, { state, kind: order.kind, title: order.title });
   });
   router.post('/:kind/:slug', async (req, res) => {
     const kind = z.enum(['course', 'report']).parse(req.params.kind);
     const { currency, expectedAmount } = input(checkoutPriceInput, req);
-    const { Model, field, find, back } = purchaseKinds[kind];
+    const { field, find, back } = purchaseKinds[kind];
     const item = await find(req.params.slug);
     const scope = { user: req.user._id, kind, item: item._id };
     const transactionScope = { user: req.user._id, [field]: item._id };
-    if (kind === 'course') {
-      const enrollment = await Enrollment.findOne(transactionScope).lean();
-      if (enrollment?.status === 'revoked') throw new HttpError(409, 'Contact support about enrollment access.');
-      if (enrollment?.status === 'active') return ok(res, { owned: true });
-    } else if (await Model.exists({ ...transactionScope, status: 'paid' })) {
-      return ok(res, { owned: true });
-    }
+    if (await ownsPurchase(kind, transactionScope)) return ok(res, { owned: true });
 
     const price = quote(item, currency);
     if (expectedAmount !== undefined && expectedAmount !== price.price) throw new HttpError(409, 'The price changed. Refresh the order to review the new total.');

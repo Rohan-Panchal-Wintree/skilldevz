@@ -4,7 +4,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ErrorBox, Loading } from '../components/UI';
 import { useData } from '../hooks/useData';
 import { useCurrency } from '../context/Currency';
-import { openPayment } from '../services/payment';
+import { openPayment, paymentNames } from '../services/payment';
 import { coursePath, fullTitle, learnPath, money } from '../utils/format';
 
 export default function Checkout() {
@@ -15,18 +15,23 @@ export default function Checkout() {
   const navigate = useNavigate();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
+  const [pendingOrder, setPendingOrder] = useState(null);
   if (result.error || settings.error) return <div className="shell page"><ErrorBox error={result.error ?? settings.error} retry={result.error ? result.reload : settings.reload} /></div>;
   if (!result.data || !settings.data) return <Loading>Loading checkout…</Loading>;
   const { course, enrolled } = result.data;
   const expectedAmount = course.prices[currency];
-  const paymentEnabled = settings.data.payment === 'stripe';
+  const provider = paymentNames[settings.data.payment];
+  const paymentAvailable = settings.data.paymentAvailable !== false;
   async function submit(event) {
     event.preventDefault();
-    if (busy || !paymentEnabled || enrolled) return;
+    if (busy || !provider || !paymentAvailable || enrolled) return;
     setBusy(true);
     setError(null);
+    setPendingOrder(null);
     try {
-      if ((await openPayment('course', slug, navigate, { currency, expectedAmount })).owned) {
+      const payment = await openPayment('course', slug, navigate, { currency, expectedAmount });
+      if (payment.pending) setPendingOrder({ slug, id: payment.orderId });
+      if (payment.owned) {
         navigate(learnPath(course), { replace: true });
       }
     } catch (failure) {
@@ -38,11 +43,18 @@ export default function Checkout() {
     <div className="checkout-grid">
       <div className="card space-card">
         {enrolled ? <Link className="button primary full" to={learnPath(course)}>Open course</Link> :
-          !paymentEnabled ? <h2>Payment coming soon</h2> : <form className="form-stack" onSubmit={submit}>
-            <div className="demo-notice"><LockKeyhole size={18} /><div><strong>Secure checkout</strong><p>Continue to Stripe to pay.</p></div></div>
+          !provider ? <h2>Payment coming soon</h2> : <form className="form-stack" onSubmit={submit}>
+            <div className="demo-notice"><LockKeyhole size={18} /><div><strong>{settings.data.paymentTitle || 'Secure checkout'}</strong>
+              <p>{settings.data.paymentDescription || ('Continue to ' + provider + ' to pay.')}</p></div></div>
+            {!paymentAvailable && <p>{settings.data.paymentUnavailable || 'Checkout is temporarily unavailable.'}</p>}
+            {paymentAvailable && settings.data.paymentVerification === 'manual' && <p>Course access is granted after payment review.</p>}
+            {pendingOrder?.slug === slug && <div className="form-stack">
+              <p>GozapPay has reported a payment for this purchase.</p>
+              <Link className="button secondary small" to={'/payment/confirmation/' + pendingOrder.id}>View payment status</Link>
+            </div>}
             <ErrorBox error={error} />
             {error?.status === 409 && <button type="button" className="text-button" onClick={() => { result.reload(); setError(null); }}>Refresh order total</button>}
-            <button className="button primary full" disabled={busy || result.loading}><LockKeyhole size={18} />
+            <button className="button primary full" disabled={busy || result.loading || !paymentAvailable}><LockKeyhole size={18} />
               {busy ? 'Opening checkout…' : 'Continue to payment'}</button>
           </form>}
       </div>

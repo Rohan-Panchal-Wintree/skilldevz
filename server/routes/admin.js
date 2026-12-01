@@ -2,7 +2,8 @@ import { Router } from 'express';
 import { z } from 'zod';
 import {
   Assessment, Certificate, CheckoutOrder, Conversation, Course, DemoTransaction, Enrollment, LessonProgress, Module,
-  PracticalExercise, Project, ProjectSubmission, Question, QuizAttempt, ReportTransaction, Resource, Submission, Topic, User,
+  PracticalExercise, Project, ProjectSubmission, Question, QuizAttempt, ReportTransaction, Resource, Submission, Topic,
+  TransactworldOrder, User,
 } from '../models/index.js';
 import { getCurriculum, requireEnrollment, resolveItem } from '../services/curriculum.js';
 import { issueCertificate } from '../services/certificates.js';
@@ -16,7 +17,7 @@ const collections = {
   assessments: Assessment, questions: Question, users: User, enrollments: Enrollment, transactions: DemoTransaction,
   progress: LessonProgress, submissions: Submission, 'project-submissions': ProjectSubmission, quizzes: QuizAttempt,
   conversations: Conversation, certificates: Certificate, resources: Resource,
-  'report-transactions': ReportTransaction, 'checkout-orders': CheckoutOrder,
+  'report-transactions': ReportTransaction, 'checkout-orders': CheckoutOrder, 'transactworld-orders': TransactworldOrder,
 };
 const names = z.enum(Object.keys(collections));
 const publicSelect = {
@@ -92,9 +93,10 @@ admin.post('/certificates/:id/revoke', async (req, res) => {
 });
 admin.patch('/courses/:id/prices', async (req, res) => {
   const prices = input(coursePriceInput, req);
-  const course = await Course.findByIdAndUpdate(id(req.params.id), {
-    $set: { prices }, $unset: { price: 1, currency: 1 },
-  }, { new: true, runValidators: true }).lean();
+  const course = await Course.findByIdAndUpdate(id(req.params.id), [
+    { $set: { prices: { $mergeObjects: ['$prices', prices] } } },
+    { $unset: ['price', 'currency'] },
+  ], { new: true }).lean();
   if (!course) throw new HttpError(404, 'Course not found.');
   ok(res, catalogueItem(course));
 });
@@ -124,6 +126,10 @@ admin.patch('/:collection/:id', async (req, res) => {
   const row = await collections[key].findById(id(req.params.id));
   if (!row) throw new HttpError(404, 'Record not found.');
   await verifyReferences(key, fields, row);
+  if (key === 'courses' && fields.prices) {
+    row.set('prices', { ...row.prices?.toObject(), ...fields.prices });
+    delete fields.prices;
+  }
   row.set(fields);
   ok(res, await row.save());
 });

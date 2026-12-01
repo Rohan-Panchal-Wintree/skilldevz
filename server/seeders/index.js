@@ -63,6 +63,10 @@ export async function seed({ studentPassword, mentorPassword, testStudentPasswor
     await seedItem(BusinessReport, { ...report, published: true });
   }
   await Promise.all([
+    ...[Course, BusinessReport].map(Model => Model.updateMany(
+      { 'prices.USD': { $exists: false }, 'prices.EUR': { $type: 'number' } },
+      [{ $set: { 'prices.USD': '$prices.EUR' } }],
+    )),
     Course.updateMany({ 'instructor.name': 'SkillPath Curriculum Team' }, { $set: { 'instructor.name': 'SkillDevz Curriculum Team' } }),
     User.updateOne({ email: 'mentor@skillpath.demo', name: 'SkillPath Mentor' }, { $set: { name: 'SkillDevz Mentor' } }),
     PracticalExercise.updateOne({ course: savedCourse._id, title: 'Your first Python program', exampleOutput: 'Welcome to SkillPath!',

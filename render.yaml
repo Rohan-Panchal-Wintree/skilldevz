@@ -15,7 +15,5 @@ services:
         sync: false
       - key: JWT_SECRET
         generateValue: true
-      - key: PAYMENT_MODE
-        value: disabled
       - key: TRUST_PROXY_HOPS
         value: "1"

@@ -15,9 +15,10 @@ import { certificateRoutes, examRoutes } from './routes/exams.js';
 import { chatRoutes } from './routes/chat.js';
 import { admin, resources } from './routes/admin.js';
 import { execution } from './services/execution.js';
-import { errorHandler, HttpError, ok, sessions } from './middleware/http.js';
+import { errorHandler, HttpError, ok, requireUser, sessions } from './middleware/http.js';
 import { createChat } from './sockets/chat.js';
 import { stripeCheckout } from './services/stripeCheckout.js';
+import { transactworldCheckout } from './services/transactworldCheckout.js';
 import { passwordRecovery } from './services/passwordRecovery.js';
 
 const limit = (maximum, windowMs) => rateLimit({
@@ -33,7 +34,10 @@ export function createApp(config, integrations = {}) {
   const runner = execution(config);
   const production = config.NODE_ENV === 'production';
   const payment = config.PAYMENT_MODE ?? (config.NODE_ENV === 'test' ? 'demo' : 'disabled');
-  const billing = payment === 'stripe' ? stripeCheckout(config, integrations.stripe) : null;
+  const stripe = payment === 'stripe' ? stripeCheckout(config, integrations.stripe) : null;
+  const transactworld = payment === 'transactworld' && config.TW_READY
+    ? transactworldCheckout(config, integrations.gatewayFetch) : null;
+  const billing = stripe || transactworld;
   const recover = passwordRecovery(config, integrations.sendMail);
   app.disable('x-powered-by');
   if (config.TRUST_PROXY_HOPS) app.set('trust proxy', config.TRUST_PROXY_HOPS);
@@ -41,6 +45,7 @@ export function createApp(config, integrations = {}) {
     crossOriginResourcePolicy: { policy: 'same-site' },
     contentSecurityPolicy: {
       directives: { 'style-src': ["'self'", "'unsafe-inline'"], 'img-src': ["'self'", 'data:', 'blob:'],
+        ...(transactworld && { 'form-action': ["'self'", config.TW_GATEWAY_ORIGIN] }),
         'upgrade-insecure-requests': production ? [] : null },
     },
     strictTransportSecurity: production ? undefined : false,
@@ -56,7 +61,8 @@ export function createApp(config, integrations = {}) {
       return res.status(503).json({ status: 'unavailable' });
     }
   });
-  if (billing) app.use('/api/payments/webhook', billing.webhook);
+  if (stripe) app.use('/api/payments/webhook', stripe.webhook);
+  if (transactworld) app.use('/api/payments/transactworld', limit(300, 60000), transactworld.callbacks);
   const api = express.Router();
   api.use(cors({ origin: config.CLIENT_ORIGIN, credentials: true }));
   api.use((req, res, next) => {
@@ -69,12 +75,26 @@ export function createApp(config, integrations = {}) {
   });
   api.use(express.json({ limit: '120kb' }), cookieParser(), limit(400, 60000), session.optional);
   api.get('/health', (_req, res) => ok(res, { status: 'ok', execution: runner.mode }));
-  api.get('/settings', (_req, res) => ok(res, { payment, production, supportEmail: config.SUPPORT_EMAIL ?? null }));
+  api.get('/settings', (_req, res) => ok(res, {
+    payment, production, supportEmail: config.SUPPORT_EMAIL ?? null,
+    ...(payment === 'transactworld' && {
+      paymentAvailable: config.TW_READY,
+      paymentUnavailable: config.TW_UNAVAILABLE_REASON,
+      paymentVerification: config.TW_INQUIRY_ENABLED ? 'automatic' : 'manual',
+      paymentTitle: config.TW_TITLE,
+      paymentDescription: config.TW_DESCRIPTION,
+    }),
+  }));
   api.use(['/auth/login', '/auth/register', '/auth/forgot-password', '/auth/reset-password'], limit(20, 900000));
   api.use('/auth', authRoutes(session, chat, recover, production));
   api.use('/courses', courses);
   api.use('/reports', reports);
   if (config.NODE_ENV === 'test' && payment === 'demo') api.use('/checkout', limit(20, 60000), checkout);
+  if (payment === 'transactworld' && !config.TW_READY) {
+    api.post('/payments/:kind/:slug', requireUser, () => {
+      throw new HttpError(503, config.TW_UNAVAILABLE_REASON);
+    });
+  }
   if (billing) {
     api.post('/payments/:kind/:slug', limit(20, 60000));
     api.use('/payments', billing.router);
@@ -99,5 +119,5 @@ export function createApp(config, integrations = {}) {
     }));
   }
   app.use(errorHandler);
-  return { app, server, closeChat: chat.close };
+  return { app, server, closeChat: chat.close, reconcilePayments: transactworld?.reconcileDue };
 }

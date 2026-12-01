@@ -316,13 +316,13 @@ test('project management and digital marketing each award a certificate after th
   assert.equal(getData(await learner.get('/api/certificates').expect(200)).length, 2);
 });
 
-test('the ten-course catalog uses EUR and AED, migrates old prices once, and honours admin edits at checkout', async () => {
+test('the ten-course catalog preserves independent EUR, AED and USD prices through reseeding and updates', async () => {
   const guest = supertest(address);
   const catalog = getData(await guest.get('/api/courses').expect(200));
   assert.equal(catalog.length, 10);
   assert.equal(Math.min(...catalog.map(item => item.prices.EUR)), 1000);
   assert.equal(Math.max(...catalog.map(item => item.prices.EUR)), 50000);
-  assert.ok(catalog.every(item => Number.isInteger(item.prices.AED) && !Object.hasOwn(item, 'price')));
+  assert.ok(catalog.every(item => Number.isInteger(item.prices.AED) && item.prices.USD === item.prices.EUR && !Object.hasOwn(item, 'price')));
   for (const { course: { slug }, lessons } of catalogueCourses) {
     const details = getData(await guest.get('/api/courses/' + slug).expect(200));
     assert.equal(details.topicCount, lessons.length);
@@ -331,7 +331,7 @@ test('the ten-course catalog uses EUR and AED, migrates old prices once, and hon
   const course = catalog.find(item => item.slug === 'workplace-communication');
   await models.Course.updateOne({ _id: course._id }, { $unset: { prices: 1 }, $set: { currency: 'USD', price: 2900 } });
   await seed();
-  assert.deepEqual(getData(await guest.get('/api/courses/' + course.slug).expect(200)).course.prices, { EUR: 1000, AED: 4000 });
+  assert.deepEqual(getData(await guest.get('/api/courses/' + course.slug).expect(200)).course.prices, { EUR: 1000, AED: 4000, USD: 1000 });
 
   const staff = supertest.agent(address);
   const buyer = supertest.agent(address);
@@ -343,11 +343,13 @@ test('the ten-course catalog uses EUR and AED, migrates old prices once, and hon
   }).expect(201);
   await buyer.patch(endpoint).send(prices).expect(403);
   await staff.patch(endpoint).send({ EUR: 50100, AED: 4000 }).expect(400);
+  await staff.patch(endpoint).send({ ...prices, USD: 650 }).expect(400);
+  await staff.patch(endpoint).send({ ...prices, USD: 1500 }).expect(200);
   await staff.patch(endpoint).send(prices).expect(200);
   await seed();
-  assert.deepEqual(getData(await guest.get('/api/courses/' + course.slug).expect(200)).course.prices, prices);
+  assert.deepEqual(getData(await guest.get('/api/courses/' + course.slug).expect(200)).course.prices, { ...prices, USD: 1500 });
   const checkout = '/api/checkout/' + course.slug;
-  await buyer.post(checkout).send({ ...approved(), currency: 'USD' }).expect(400);
+  await buyer.post(checkout).send({ ...approved(), currency: 'GBP' }).expect(400);
   await buyer.post(checkout).send({ ...approved(), currency: 'AED', expectedAmount: 4000 }).expect(409);
   const enrolled = getData(await buyer.post(checkout).send({ ...approved(), currency: 'AED', expectedAmount: 5150 }).expect(201));
   const transaction = await models.DemoTransaction.findById(enrolled.enrollment.transaction).lean();

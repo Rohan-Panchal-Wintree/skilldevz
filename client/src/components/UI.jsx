@@ -1,10 +1,10 @@
-import { AlertCircle, Check, CircleHelp, CodeXml, LoaderCircle } from 'lucide-react';
+import { AlertCircle, Check, CircleHelp, LoaderCircle } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { brand } from '../utils/format';
 
 export function Logo({ to = '/', inverse = false }) {
   return <Link to={to} className={'wordmark' + (inverse ? ' inverse' : '')}>
-    <span className="brand-mark"><CodeXml size={21} strokeWidth={2.5} /></span><span>{brand.name}</span>
+    <span className="wordmark-image"><img src="/SkillDevz_Logo.png" alt={brand.name} width="2172" height="724" /></span>
   </Link>;
 }
 export function Loading({ children = 'Loading…' }) {

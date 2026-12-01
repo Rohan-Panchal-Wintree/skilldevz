@@ -2,7 +2,8 @@ import { createContext, useContext, useEffect, useState } from 'react';
 
 const storageKey = 'skilldevz-currency';
 const CurrencyContext = createContext('EUR');
-const selected = value => value === 'AED' ? 'AED' : 'EUR';
+const storeCurrencies = ['EUR', 'AED', 'USD'];
+const selected = value => storeCurrencies.includes(value) ? value : 'EUR';
 
 export function CurrencyProvider({ children }) {
   const [currency, setCurrency] = useState(() => {
@@ -27,6 +28,6 @@ export const useCurrency = () => useContext(CurrencyContext);
 export function CurrencySelect() {
   const { currency, changeCurrency } = useCurrency();
   return <select className="currency-select" aria-label="Currency" value={currency} onChange={event => changeCurrency(event.target.value)}>
-    <option value="EUR">EUR</option><option value="AED">AED</option>
+    {storeCurrencies.map(value => <option key={value}>{value}</option>)}
   </select>;
 }

@@ -14,6 +14,7 @@ const learners = [
   ['users', 'Users'], ['enrollments', 'Enrollments'], ['transactions', 'Transactions'], ['progress', 'Progress'],
   ['submissions', 'Submissions'], ['project-submissions', 'Project submissions'], ['quizzes', 'Exam attempts'], ['certificates', 'Certificates'],
   ['report-transactions', 'Report transactions'], ['checkout-orders', 'Checkout orders'],
+  ['transactworld-orders', 'Transactworld orders'],
 ];
 const basics = { course: '', slug: '', title: '', description: '', position: 1 };
 const writing = { objectives: [], sections: [{ heading: '', body: '' }], takeaways: [], mistakes: [], tips: [], diagram: [], minutes: 25 };
@@ -56,6 +57,8 @@ export default function Admin() {
   const [error, setError] = useState(null);
   const analytics = useData('/admin/analytics');
   const table = useData(collection === 'overview' ? null : '/admin/' + collection + '?page=' + page);
+  const settings = useData(collection === 'transactworld-orders' ? '/settings' : null);
+  const manualPayments = settings.data?.paymentAvailable && settings.data.paymentVerification === 'manual';
   const names = Object.fromEntries([...curriculum, ...learners]);
   const totals = [
     [Users, 'Registered students', analytics.data?.users], [BookOpen, 'Active enrollments', analytics.data?.enrollments],
@@ -99,13 +102,16 @@ export default function Admin() {
             <AdminAction collection={collection} onClose={() => setEditing(null)} onSaved={refresh} />)}
           {viewing && <div className="card space-card record-view"><h3>Record details</h3><pre>{stringify(viewing)}</pre>
             <button className="button secondary small" onClick={() => setViewing(null)}>Close record</button></div>}
+          {viewing && manualPayments && (['open', 'abandoned'].includes(viewing.state) || (viewing.state === 'paid' && viewing.reviewedAt)) &&
+            <PaymentReview key={viewing.attempt} order={viewing} onSaved={refresh} />}
           {!table.data && table.loading ? <Loading /> : table.data?.records.length === 0 ? <Empty title="There are no records yet" text="Records for this section will appear here." /> :
             <div className="card admin-table-wrap"><table className="admin-table"><thead><tr><th scope="col">Record</th><th scope="col">Details</th><th scope="col">Actions</th></tr></thead>
               <tbody>{table.data?.records.map(row => <tr key={row._id}>
                 <td><strong>{titleFor(row)}</strong><small>{row._id}</small></td>
-                <td>{collection === 'courses' ? [money(row.prices.EUR, 'EUR'), money(row.prices.AED, 'AED')].join(' / ') :
+                <td>{collection === 'courses' ? Object.entries(row.prices).map(([currency, amount]) => money(amount, currency)).join(' / ') :
                   row.email || row.status || row.state || row.kind || row.type || (row.score !== undefined ? row.score + '% score' : row.position ? 'Position ' + row.position : '—')}</td>
-                <td><button className="text-button" onClick={() => { setEditing(null); setPricing(null); setViewing(row); }}>View</button>
+                <td><button className="text-button" onClick={() => { setEditing(null); setPricing(null); setViewing(row); }}>
+                  {manualPayments && ['open', 'abandoned'].includes(row.state) ? 'Review payment' : 'View'}</button>
                   {fields[collection] && <button className="text-button" onClick={() => { setViewing(null); setPricing(null); setEditing(row); setNotice(''); }}><Pencil size={15} />Edit</button>}
                   {collection === 'courses' && <button className="text-button" onClick={() => {
                     setEditing(null); setViewing(null); setPricing(row); setNotice('');
@@ -120,6 +126,64 @@ export default function Admin() {
       </div>
     </div>
   </div>;
+}
+
+function PaymentReview({ order, onSaved }) {
+  const [error, setError] = useState(null);
+  const [busy, setBusy] = useState(false);
+  async function submit(event) {
+    event.preventDefault();
+    const fields = new FormData(event.currentTarget);
+    setBusy(true);
+    setError(null);
+    try {
+      await post('/payments/orders/' + order._id + '/review', {
+        reference: order.attempt,
+        paymentId: String(fields.get('paymentId')).trim(),
+        amount: Math.round(Number(fields.get('amount')) * 100),
+        currency: fields.get('currency'),
+        captured: fields.has('captured'),
+      });
+      onSaved('Payment verified. The purchase is available to the customer.');
+    } catch (failure) { setError(failure); }
+    finally { setBusy(false); }
+  }
+  async function closeUnpaid(event) {
+    event.preventDefault();
+    const fields = new FormData(event.currentTarget);
+    setBusy(true);
+    setError(null);
+    try {
+      await post('/payments/orders/' + order._id + '/close-unpaid', {
+        reference: order.attempt, confirmedUnpaid: fields.has('confirmedUnpaid'),
+      });
+      onSaved('Unpaid attempt closed. The customer can start a new payment.');
+    } catch (failure) { setError(failure); }
+    finally { setBusy(false); }
+  }
+  return <>
+  <form className="card space-card form-stack" onSubmit={submit}>
+    <h3>Review {order.title}</h3>
+    <p>Find this merchant transaction ID in the gateway dashboard and enter its captured payment details.</p>
+    <label>Merchant transaction ID<input value={order.attempt} readOnly /></label>
+    <p>Order total {money(order.amount, order.currency)}</p>
+    <ErrorBox error={error} />
+    <div className="form-row">
+      <label>Gateway payment ID<input name="paymentId" inputMode="numeric" pattern="[0-9]{1,32}" required /></label>
+      <label>Captured amount<input name="amount" type="number" min="0.01" max="10000" step="0.01" required /></label>
+      <label>Captured currency<select name="currency" defaultValue="" required>
+        <option value="" disabled>Select currency</option><option>EUR</option><option>AED</option><option>USD</option>
+      </select></label>
+    </div>
+    <label><span><input name="captured" type="checkbox" required /> I confirmed the payment was captured in the gateway dashboard.</span></label>
+    <div><button className="button primary" disabled={busy}>{busy ? 'Confirming…' : 'Confirm payment'}</button></div>
+  </form>
+  {order.state === 'open' && !order.gatewayPaymentId && <form className="card space-card form-stack" onSubmit={closeUnpaid}>
+    <h3>Close unpaid attempt</h3>
+    <label><span><input name="confirmedUnpaid" type="checkbox" required /> I checked this reference in GozapPay and confirmed the attempt is closed with no payment captured.</span></label>
+    <div><button className="button secondary" disabled={busy}>Close unpaid attempt</button></div>
+  </form>}
+  </>;
 }
 
 function RecordEditor({ collection, item, onClose, onSaved }) {
@@ -160,19 +224,20 @@ function RecordEditor({ collection, item, onClose, onSaved }) {
         {descriptions[key] && <small>{descriptions[key]}</small>}
       </label>;
     })}</div>
-    {addingCourse && <PriceInputs prices={{ EUR: 1000, AED: 4000 }} />}
+    {addingCourse && <PriceInputs prices={{ EUR: 1000, AED: 4000, USD: 1000 }} />}
     <div className="exam-controls"><button className="button primary" disabled={busy}>Save record</button><button className="button secondary" type="button" onClick={onClose}>Cancel</button></div>
   </form>;
 }
 
 function readPrices(form) {
-  return { EUR: Math.round(Number(form.get('EUR')) * 100), AED: Math.round(Number(form.get('AED')) * 100) };
+  return Object.fromEntries(['EUR', 'AED', 'USD'].map(currency => [currency, Math.round(Number(form.get(currency)) * 100)]));
 }
 
 function PriceInputs({ prices }) {
   return <div className="form-row">
     <label>EUR price<input id="course-price-EUR" name="EUR" type="number" min="10" max="500" step="0.01" required defaultValue={prices.EUR / 100} /></label>
     <label>AED price<input name="AED" type="number" min="1" max="10000" step="0.01" required defaultValue={prices.AED / 100} /></label>
+    <label>USD price<input name="USD" type="number" min="10" max="500" step="0.01" required defaultValue={prices.USD / 100} /></label>
   </div>;
 }
 
@@ -191,7 +256,7 @@ function PricingEditor({ course, onClose, onSaved }) {
   }
   return <form className="card space-card form-stack" onSubmit={submit}>
     <h3>Edit prices for {course.title}</h3>
-    <p>Set amounts in euros and dirhams. New checkouts use the saved price in the selected currency.</p>
+    <p>New checkouts use the saved price in the selected currency.</p>
     <ErrorBox error={error} /><PriceInputs prices={course.prices} />
     <div className="exam-controls"><button className="button primary" disabled={busy}>Save prices</button>
       <button className="button secondary" type="button" onClick={onClose}>Cancel</button></div>

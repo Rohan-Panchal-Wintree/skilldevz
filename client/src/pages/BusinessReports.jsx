@@ -7,7 +7,7 @@ import { useCurrency } from '../context/Currency';
 import { useData } from '../hooks/useData';
 import { apiUrl } from '../services/api';
 import { money } from '../utils/format';
-import { openPayment } from '../services/payment';
+import { openPayment, paymentNames } from '../services/payment';
 
 const reportsPath = '/business-reports';
 const pathFor = report => reportsPath + '/' + report.slug;
@@ -60,17 +60,22 @@ export function BusinessReport() {
   const { currency } = useCurrency();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
+  const [pendingOrder, setPendingOrder] = useState(null);
   if (state.error) return <div className="shell page"><ErrorBox error={state.error} retry={state.reload} /></div>;
   if (!state.data) return <Loading>Loading report…</Loading>;
   const report = state.data;
   const expectedAmount = report.prices[currency];
   const payment = settings.data?.payment;
+  const provider = paymentNames[payment];
+  const paymentAvailable = settings.data?.paymentAvailable !== false;
   async function checkout(event) {
     event.preventDefault();
-    if (busy || payment !== 'stripe' || report.purchased) return;
-    setBusy(true); setError(null);
+    if (busy || !provider || !paymentAvailable || report.purchased) return;
+    setBusy(true); setError(null); setPendingOrder(null);
     try {
-      if ((await openPayment('report', slug, navigate, { currency, expectedAmount })).owned) {
+      const result = await openPayment('report', slug, navigate, { currency, expectedAmount });
+      if (result.pending) setPendingOrder({ slug, id: result.orderId });
+      if (result.owned) {
         state.reload();
       }
     } catch (failure) {
@@ -87,14 +92,20 @@ export function BusinessReport() {
       </div>
       <aside className="card space-card report-purchase">
         <span className="eyebrow">PDF DOWNLOAD</span><h2>{money(expectedAmount, currency)}</h2>
-        {payment === 'stripe' && <p>Illustrative report with fictional data. Payment is handled by Stripe.</p>}
+        {provider && <p>Illustrative report with fictional data. Payment is handled by {provider}.</p>}
         {authLoading ? <Loading>Checking your account…</Loading> : report.purchased ?
           <a className="button primary full" href={pdf(report)}><Download size={18} />Download PDF</a>
         : settings.error ? <ErrorBox error={settings.error} retry={settings.reload} /> : !payment ?
-          <Loading>Loading checkout options…</Loading> : payment !== 'stripe' ? <p>Payment coming soon</p> :
+          <Loading>Loading checkout options…</Loading> : !provider ? <p>Payment coming soon</p> :
+          !paymentAvailable ? <p>{settings.data.paymentUnavailable || 'Checkout is temporarily unavailable.'}</p> :
           !user ? <Link className="button primary full" to="/login" state={{ returnTo: location.pathname }}>
           <ShoppingBag size={18} />Sign in to buy
         </Link> : <form className="form-stack" onSubmit={checkout}>
+          {settings.data.paymentVerification === 'manual' && <p>The PDF is available after payment review.</p>}
+          {pendingOrder?.slug === slug && <div className="form-stack">
+            <p>GozapPay has reported a payment for this purchase.</p>
+            <Link className="button secondary small" to={'/payment/confirmation/' + pendingOrder.id}>View payment status</Link>
+          </div>}
           <ErrorBox error={error} />
           {error?.status === 409 && <button type="button" className="text-button" onClick={() => { state.reload(); setError(null); }}>Refresh report price</button>}
           <button className="button primary full" disabled={busy}><ShoppingBag size={18} />{busy ? 'Processing…' : 'Continue to payment'}</button>

@@ -47,7 +47,7 @@ const submission = {
 };
 const ordered = [[{ course: 1, position: 1 }, { unique: true }], [{ course: 1, slug: 1 }, { unique: true }]];
 const credentials = { select: false, required: true, type: String };
-const priceBook = sub({ EUR: num(0, 1000000), AED: num(0, 1000000) });
+const priceBook = sub({ EUR: num(0, 1000000), AED: num(0, 1000000), USD: num(0, 1000000) });
 
 export const User = model('User', {
   name: text(100), email: { ...text(254), unique: true, lowercase: true },
@@ -95,15 +95,34 @@ export const ReportTransaction = model('ReportTransaction', {
   [{ user: 1, report: 1, requestId: 1 }, { unique: true }],
   [{ user: 1, report: 1 }, { unique: true, partialFilterExpression: { status: 'paid' } }],
 ]);
-export const CheckoutOrder = model('CheckoutOrder', {
+const purchaseOrderFields = {
   user: ref('User'), item: { type: Schema.Types.ObjectId, required: true },
-  kind: choice(['course', 'report'], 'course'), attempt: text(50),
+  kind: choice(['course', 'report'], 'course'),
   amount: num(0, 1000000, 0), currency: text(5), title: text(160), itemSlug: text(100),
-  state: choice(['open', 'paid', 'refunded'], 'open'), paidAt: Date,
+  paidAt: Date,
+};
+export const CheckoutOrder = model('CheckoutOrder', {
+  ...purchaseOrderFields, attempt: text(50), state: choice(['open', 'paid', 'refunded'], 'open'),
   sessionId: { type: String, maxlength: 250 },
 }, [
   [{ user: 1, kind: 1, item: 1 }, { unique: true }],
   [{ sessionId: 1 }, { unique: true, sparse: true }],
+]);
+export const TransactworldOrder = model('TransactworldOrder', {
+  ...purchaseOrderFields, attempt: { ...text(64), unique: true },
+  environment: choice(['sandbox', 'live'], 'sandbox'),
+  gatewayAccount: { type: String, maxlength: 64 },
+  state: choice(['open', 'abandoned', 'paid', 'duplicate', 'failed', 'refunded'], 'open'),
+  gatewayPaymentId: { type: String, maxlength: 32 },
+  gatewayStatus: { type: String, maxlength: 64 }, captureReportedAt: Date,
+  reviewedBy: ref('User', false), reviewedAt: Date,
+  closedAttempts: [sub({ reference: text(64), reviewedBy: ref('User'), reviewedAt: { type: Date, required: true } })],
+  refundAmount: num(0, 1000000, 0), chargebackAmount: num(0, 1000000, 0),
+  nextInquiryAt: Date,
+}, [
+  [{ environment: 1, user: 1, kind: 1, item: 1, state: 1 }],
+  [{ environment: 1, gatewayPaymentId: 1 }, { unique: true, partialFilterExpression: { gatewayPaymentId: { $type: 'string' } } }],
+  [{ environment: 1, nextInquiryAt: 1, createdAt: 1 }],
 ]);
 export const Enrollment = model('Enrollment', {
   ...userCourse, enrolledAt: { type: Date, default: Date.now },
