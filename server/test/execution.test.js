@@ -16,7 +16,7 @@ test('the sandbox adapter uses remote jobs and requests the configured restricti
       return res.end(JSON.stringify({ token: 'sandbox-test-token' }));
     }
     polls += 1;
-    res.end(JSON.stringify(polls === 1 ? { status: { id: 2, description: 'Processing' } } :
+    res.end(JSON.stringify(polls <= 2 ? { status: { id: polls } } :
       { status: { id: 3, description: 'Accepted' }, stdout: Buffer.from('Simulated provider output\n').toString('base64') }));
   });
   provider.listen(0, '127.0.0.1');
@@ -31,7 +31,7 @@ test('the sandbox adapter uses remote jobs and requests the configured restricti
     assert.equal(run.mode, 'sandbox');
     assert.equal(run.output, 'Simulated provider output\n');
     assert.equal(run.status, 'finished');
-    assert.equal(polls, 2);
+    assert.equal(polls, 3);
     assert.equal(submitted.url, '/submissions?base64_encoded=true');
     assert.equal(submitted.headers['x-auth-token'], 'temporary-provider-token');
     assert.equal(Buffer.from(submitted.body.source_code, 'base64').toString(), code);
@@ -40,7 +40,7 @@ test('the sandbox adapter uses remote jobs and requests the configured restricti
     assert.equal(submitted.body.cpu_time_limit, 2);
     assert.equal(submitted.body.wall_time_limit, 4);
     assert.equal(submitted.body.memory_limit, 65536);
-    assert.equal(submitted.body.max_processes_and_or_threads, 1);
+    assert.equal(submitted.body.max_processes_and_or_threads, 4);
     assert.equal(submitted.body.max_file_size, 64);
   } finally {
     await new Promise(resolve => provider.close(resolve));

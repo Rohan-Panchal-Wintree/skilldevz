@@ -30,40 +30,49 @@ export function execution(config) {
 
   async function sandbox(code, stdin) {
     const origin = config.JUDGE0_URL.replace(/\/+$/, '');
-    const signal = AbortSignal.timeout(12000);
+    const signal = AbortSignal.timeout(20000);
     const headers = { 'Content-Type': 'application/json' };
     if (config.JUDGE0_AUTH_TOKEN) headers['X-Auth-Token'] = config.JUDGE0_AUTH_TOKEN;
+    let phase = 'submit';
+    let httpStatus, judgeStatus;
     try {
       const post = await fetch(origin + '/submissions?base64_encoded=true', {
         method: 'POST', headers, signal, redirect: 'error',
         body: JSON.stringify({
           language_id: config.JUDGE0_PYTHON_ID, source_code: encode(code), stdin: encode(stdin ? stdin + '\n' : ''),
           cpu_time_limit: 2, cpu_extra_time: 0.5, wall_time_limit: 4, memory_limit: 65536,
-          max_processes_and_or_threads: 1, max_file_size: 64, enable_network: false,
+          // Some Judge0 Python versions start through a wrapper that forks helper processes.
+          max_processes_and_or_threads: 4, max_file_size: 64, enable_network: false,
         }),
       });
+      httpStatus = post.status;
       if (!post.ok) throw fail();
       const { token } = await post.json();
       if (typeof token !== 'string' || !/^[a-z\d-]{8,100}$/i.test(token)) throw fail();
-      for (let poll = 0; poll < 20; poll++) {
+      phase = 'poll';
+      for (;;) {
         const response = await fetch(origin + '/submissions/' + token + '?base64_encoded=true&fields=stdout,stderr,compile_output,status', {
           headers, signal, redirect: 'error',
         });
+        httpStatus = response.status;
         if (!response.ok) throw fail();
         const run = await response.json();
-        if (!run.status?.id || run.status.id >= 13) throw fail();
-        if (run.status.id > 2) {
+        judgeStatus = Number.isInteger(run.status?.id) ? run.status.id : undefined;
+        if (!judgeStatus || judgeStatus >= 13) throw fail();
+        if (judgeStatus > 2) {
           return {
-            output: decode(run.stdout), error: decode(run.stderr || run.compile_output) || (run.status.id === 3 ? '' : run.status.description),
-            status: run.status.id === 3 ? 'finished' : 'error',
+            output: decode(run.stdout), error: decode(run.stderr || run.compile_output) || (judgeStatus === 3 ? '' : run.status.description),
+            status: judgeStatus === 3 ? 'finished' : 'error',
           };
         }
-        await pause(350, undefined, { signal });
+        await pause(judgeStatus === 1 ? 900 : 500, undefined, { signal });
       }
-    } catch {
+    } catch (error) {
+      console.warn('Judge0 execution failed', {
+        phase, httpStatus, judgeStatus, reason: signal.aborted ? 'deadline exceeded' : error.cause?.code ?? error.name,
+      });
       throw fail();
     }
-    throw fail();
   }
 
   async function run(code, stdin, exercise, sample = exercise.tests[0]) {
