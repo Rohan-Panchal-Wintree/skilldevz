@@ -82,6 +82,7 @@ test('a new learner can finish the demo course and verify a PDF certificate', { 
 
   const dashboard = getData(await learner.get('/api/learning/dashboard').expect(200));
   assert.equal(dashboard.courses[0].progress.percentage, 0);
+  assert.equal(dashboard.courses[0].course.cover, '/course-covers/' + course + '.jpg');
   const workspace = getData(await learner.get(base).expect(200));
   const opening = getData(await learner.get(first).expect(200));
   assert.equal(opening.exercise.tests, undefined);
@@ -318,6 +319,7 @@ test('the ten-course catalog preserves independent EUR, AED and USD prices throu
   const guest = supertest(address);
   const catalog = getData(await guest.get('/api/courses').expect(200));
   assert.equal(catalog.length, 10);
+  assert.ok(catalog.every(item => item.cover === '/course-covers/' + item.slug + '.jpg'));
   assert.equal(Math.min(...catalog.map(item => item.prices.EUR)), 1000);
   assert.equal(Math.max(...catalog.map(item => item.prices.EUR)), 50000);
   assert.ok(catalog.every(item => Number.isInteger(item.prices.AED) && item.prices.USD === item.prices.EUR && !Object.hasOwn(item, 'price')));
@@ -327,6 +329,13 @@ test('the ten-course catalog preserves independent EUR, AED and USD prices throu
     await guest.get('/api/courses/' + slug + '/preview/' + lessons[0].slug).expect(404);
   }
   const course = catalog.find(item => item.slug === 'workplace-communication');
+  await models.Course.updateOne({ _id: course._id }, { $set: { cover: '/project-management.png' } });
+  const oldCover = getData(await guest.get('/api/courses/' + course.slug).expect(200));
+  assert.equal(oldCover.course.cover, course.cover);
+  await models.Course.updateOne({ _id: course._id }, { $set: { cover: '/custom-course.webp' } });
+  const customCover = getData(await guest.get('/api/courses/' + course.slug).expect(200));
+  assert.equal(customCover.course.cover, '/custom-course.webp');
+  await models.Course.updateOne({ _id: course._id }, { $set: { cover: course.cover } });
   await models.Course.updateOne({ _id: course._id }, { $unset: { prices: 1 }, $set: { currency: 'USD', price: 2900 } });
   await seed();
   assert.deepEqual(getData(await guest.get('/api/courses/' + course.slug).expect(200)).course.prices, { EUR: 1000, AED: 4000, USD: 1000 });

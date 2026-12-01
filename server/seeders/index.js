@@ -10,6 +10,7 @@ import { reports } from './reports.js';
 import { skillsCourses } from './skills.js';
 import { catalogueCourses } from './catalog.js';
 import { seedTestStudent } from './testStudent.js';
+import { withCourseCover } from '../services/courseCovers.js';
 
 const insert = (Model, where, fields) => Model.findOneAndUpdate(where, { $setOnInsert: fields }, {
   new: true, upsert: true, runValidators: true,
@@ -23,7 +24,7 @@ async function seedItem(Model, fields) {
 }
 
 async function seedCourse({ course, modules, lessons, lessonModuleIndexes, projects = [], exam }) {
-  const savedCourse = await seedItem(Course, course);
+  const savedCourse = await seedItem(Course, withCourseCover(course));
   const courseId = savedCourse._id;
   const savedModules = [];
   for (const [index, fields] of modules.entries()) {

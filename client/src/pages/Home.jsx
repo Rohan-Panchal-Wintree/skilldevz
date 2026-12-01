@@ -47,7 +47,7 @@ export default function Home() {
         <div className="hero-visual" aria-hidden="true">
           <div className="visual-grid" />
           <div className="hero-orbit" />
-          <img src="/project-management.png" alt="" width="720" height="405" />
+          <img src="/course-covers/project-management-fundamentals.jpg" alt="" width="1200" height="675" />
         </div>
       </div>
     </section>

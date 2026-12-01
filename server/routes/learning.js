@@ -5,6 +5,7 @@ import {
   ProjectSubmission, QuizAttempt, Resource, Submission, Topic,
 } from '../models/index.js';
 import { findCourse, getCurriculum, journey, resolveItem, syncProgress, requireEnrollment } from '../services/curriculum.js';
+import { withCourseCover } from '../services/courseCovers.js';
 import { HttpError, input, ok, requireUser } from '../middleware/http.js';
 
 const attemptInput = z.object({
@@ -46,7 +47,7 @@ export function learningRoutes(execution) {
       .populate({ path: 'course', match: { published: true } }).sort({ enrolledAt: -1 }).lean();
     const courses = await Promise.all(enrollments.filter(entry => entry.course).map(async entry => {
       const curriculum = await getCurriculum(entry.course._id);
-      return { ...entry, progress: await journey(user, entry.course._id, curriculum), topicCount: curriculum.topicCount };
+      return { ...entry, course: withCourseCover(entry.course), progress: await journey(user, entry.course._id, curriculum), topicCount: curriculum.topicCount };
     }));
     const [certificateCount, practice, projects, quiz] = await Promise.all([
       Certificate.countDocuments({ user, status: 'issued' }),
@@ -74,7 +75,7 @@ export function learningRoutes(execution) {
     const enrollment = await requireEnrollment(req.user._id, course._id);
     const curriculum = await getCurriculum(course._id);
     const state = await journey(req.user._id, course._id, curriculum);
-    ok(res, { course, enrollment, modules: curriculum.modules, state, mode: execution.mode,
+    ok(res, { course: withCourseCover(course), enrollment, modules: curriculum.modules, state, mode: execution.mode,
       assessment: curriculum.assessment ? {
         minutes: curriculum.assessment.minutes, passingScore: curriculum.assessment.passingScore,
         attemptLimit: curriculum.assessment.attemptLimit, questionCount: curriculum.questionCount,

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { withCourseCover } from './courseCovers.js';
 
 export const currencyInput = z.enum(['EUR', 'AED', 'USD']);
 export const coursePriceInput = z.object({
@@ -19,7 +20,7 @@ function pricesFor(item) {
 }
 
 export function catalogueItem(item) {
-  const { price: previousAmount, currency: previousCurrency, ...rest } = item;
+  const { price: previousAmount, currency: previousCurrency, ...rest } = withCourseCover(item);
   return { ...rest, prices: pricesFor(item) };
 }
 
