@@ -68,7 +68,7 @@ export default function Mentor() {
   return <div className="shell page mentor-page">
     <div className="dashboard-intro"><div><span className="eyebrow">SUPPORT</span><h1>{staff ? 'Mentor inbox' : 'Ask a mentor'}</h1>
       <p>{staff ? 'Reply to learners and manage the status of each conversation.' :
-        available ? 'A mentor is available. Open a conversation or send a message in an existing one.' : 'Mentors are offline. You can leave a ticket. The demo response target is one business day.'}</p></div>
+        available ? 'A mentor is available. Open a conversation or send a message in an existing one.' : 'Mentors are offline. You can leave a ticket.'}</p></div>
       {staff && <button className={'button ' + (onDuty ? 'secondary' : 'primary')} disabled={!connected} onClick={() => changeAvailability(!onDuty)}>{onDuty ? 'Go offline' : 'Set yourself available'}</button>}
     </div>
     <div className="mentor-layout">

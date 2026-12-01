@@ -87,7 +87,7 @@ export default function Admin() {
           <ErrorBox error={analytics.error} retry={analytics.reload} />
           <div className="admin-metrics stats-grid">{totals.map(([Icon, name, value]) => <div className="card stat-card" key={name}><span className="icon-box"><Icon size={20} /></span><strong>{value ?? '—'}</strong><span>{name}</span></div>)}</div>
           {analytics.data && <section className="card space-card"><h2>Platform activity</h2><dl className="analytics-list">
-            <div><dt>Declined demo payments</dt><dd>{analytics.data.declined}</dd></div><div><dt>Issued certificates</dt><dd>{analytics.data.issued}</dd></div>
+            <div><dt>Declined payments</dt><dd>{analytics.data.declined}</dd></div><div><dt>Issued certificates</dt><dd>{analytics.data.issued}</dd></div>
             <div><dt>Open mentor conversations</dt><dd>{analytics.data.conversations}</dd></div></dl></section>}
         </> : <>
           <div className="admin-record-head"><div><h2>{names[collection]}</h2><p>{table.data?.total ?? '—'} records</p></div>

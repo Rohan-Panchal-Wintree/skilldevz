@@ -73,8 +73,8 @@ export default function Practice({ data, workspace, path, onUpdate }) {
         {output?.mode === 'mock' && !output.error && <small>Simulated output</small>}
       </div>
       {mock && <div className="mock-guide">
-        <button className="text-button" disabled={Boolean(busy)} onClick={() => walkthrough ? setWalkthrough(null) : act('walkthrough')}>{walkthrough ? 'Hide demo walkthrough' : 'Show demo walkthrough'}</button>
-        {walkthrough && <><p>In mock mode, you can use this reference solution to demonstrate the full progression.</p><CodeBlock>{walkthrough}</CodeBlock>
+        <button className="text-button" disabled={Boolean(busy)} onClick={() => walkthrough ? setWalkthrough(null) : act('walkthrough')}>{walkthrough ? 'Hide example solution' : 'Show example solution'}</button>
+        {walkthrough && <><CodeBlock>{walkthrough}</CodeBlock>
           <button className="button secondary small" onClick={() => { setCode(walkthrough); requestId.current = null; }}>Load into editor</button></>}
       </div>}
     </>}
@@ -85,7 +85,7 @@ export default function Practice({ data, workspace, path, onUpdate }) {
       <span>{complete ? 'Assessment complete' : locked ? 'Attempt limit reached' : 'Pass this assessment to unlock the next activity.'}</span>
     </div>
     {attempt && <section className="card space-card submission-result" id="submission-result" aria-live="polite">
-      {attempt.passed ? <Success>{attempt.mode === 'mock' ? 'Demo checks passed.' : 'Assessment passed.'} {next && 'Your next activity is unlocked.'}</Success> : <h2>Review your solution</h2>}
+      {attempt.passed ? <Success>{attempt.mode === 'mock' ? 'Simulated checks passed.' : 'Assessment passed.'} {next && 'Your next activity is unlocked.'}</Success> : <h2>Review your solution</h2>}
       <div className="progress-label"><span>Attempt {attempt.attempt}{attempt.mode === 'mock' ? ' · simulated grading' : ''}</span><b>{attempt.score}%</b></div>
       <ul>{attempt.results.map(result => <li key={result.label} className={result.passed ? 'passed' : 'failed'}>
         {result.passed ? <CheckCircle2 size={18} /> : <CircleX size={18} />}<div><b>{result.label}</b><span>{result.feedback}</span></div></li>)}</ul>

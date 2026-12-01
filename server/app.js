@@ -86,7 +86,7 @@ export function createApp(config, integrations = {}) {
     }),
   }));
   api.use(['/auth/login', '/auth/register', '/auth/forgot-password', '/auth/reset-password'], limit(20, 900000));
-  api.use('/auth', authRoutes(session, chat, recover, production));
+  api.use('/auth', authRoutes(session, chat, recover));
   api.use('/courses', courses);
   api.use('/reports', reports);
   if (config.NODE_ENV === 'test' && payment === 'demo') api.use('/checkout', limit(20, 60000), checkout);

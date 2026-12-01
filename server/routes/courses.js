@@ -1,7 +1,7 @@
 import { Router } from 'express';
-import { Course, DemoTransaction, Enrollment, PracticalExercise, Topic } from '../models/index.js';
+import { Course, DemoTransaction, Enrollment, PracticalExercise } from '../models/index.js';
 import { activeEnrollment, findCourse, getCurriculum } from '../services/curriculum.js';
-import { HttpError, input, ok, requireUser, slug } from '../middleware/http.js';
+import { HttpError, input, ok, requireUser } from '../middleware/http.js';
 import { demoPaymentInput, recordDemoPayment, requireApprovedPayment } from '../services/demoPayment.js';
 import { purchaseReport } from './reports.js';
 import { catalogueItem, quote } from '../services/pricing.js';
@@ -21,13 +21,6 @@ courses.get('/:course', async (req, res) => {
     topicCount: curriculum.topicCount, projectCount: curriculum.projectCount,
     questionCount: curriculum.questionCount, passingScore: curriculum.assessment?.passingScore,
   });
-});
-courses.get('/:course/preview/:topic', async (req, res) => {
-  const course = await findCourse(req.params.course);
-  const topic = await Topic.findOne({ course: course._id, slug: slug.parse(req.params.topic), preview: true }).lean();
-  if (!topic) throw new HttpError(404, 'This lesson is available to enrolled students.');
-  const exercise = await PracticalExercise.findOne({ topic: topic._id }).select('title prompt exampleOutput').lean();
-  ok(res, { course: catalogueItem(course), topic, exercise });
 });
 
 export const checkout = Router();

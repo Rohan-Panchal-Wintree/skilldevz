@@ -21,6 +21,7 @@ export default function Checkout() {
   const { course, enrolled } = result.data;
   const expectedAmount = course.prices[currency];
   const provider = paymentNames[settings.data.payment];
+  const mastercard = settings.data.payment === 'transactworld';
   const paymentAvailable = settings.data.paymentAvailable !== false;
   async function submit(event) {
     event.preventDefault();
@@ -44,8 +45,8 @@ export default function Checkout() {
       <div className="card space-card">
         {enrolled ? <Link className="button primary full" to={learnPath(course)}>Open course</Link> :
           !provider ? <h2>Payment coming soon</h2> : <form className="form-stack" onSubmit={submit}>
-            <div className="demo-notice"><LockKeyhole size={18} /><div><strong>{settings.data.paymentTitle || 'Secure checkout'}</strong>
-              <p>{settings.data.paymentDescription || ('Continue to ' + provider + ' to pay.')}</p></div></div>
+            <div className="demo-notice"><LockKeyhole size={18} /><div><strong>{mastercard ? 'Mastercard' : 'Secure checkout'}</strong>
+              <p>Continue to {provider} to pay securely.</p></div></div>
             {!paymentAvailable && <p>{settings.data.paymentUnavailable || 'Checkout is temporarily unavailable.'}</p>}
             {paymentAvailable && settings.data.paymentVerification === 'manual' && <p>Course access is granted after payment review.</p>}
             {pendingOrder?.slug === slug && <div className="form-stack">

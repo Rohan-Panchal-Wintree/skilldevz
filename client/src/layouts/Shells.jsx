@@ -22,6 +22,7 @@ export function PublicLayout() {
         <div className={'public-menu' + (open ? ' nav-open' : '')} id="public-menu">
           <nav className="public-nav" aria-label="Main navigation">
             <NavLink to="/" end onClick={close}>Home</NavLink>
+            <NavLink to="/about" onClick={close}>About Us</NavLink>
             <Link to="/#how-it-works" onClick={close}>How it works</Link>
             <CoursesMenu onNavigate={close} />
             <Link to="/business-reports" onClick={close}>Business reports</Link>
@@ -41,13 +42,13 @@ export function PublicLayout() {
     <footer className="site-footer">
       <div className="shell footer-main">
         <div><Logo inverse /><p>{brand.tagline}</p></div>
-        <nav aria-label="Footer"><Link to="/about">About</Link><Link to="/contact">Contact</Link><Link to="/terms">Terms and Conditions</Link><Link to="/privacy">Privacy Policy</Link></nav>
+        <nav aria-label="Footer"><Link to="/about">About Us</Link><Link to="/contact">Contact</Link><Link to="/terms">Terms and Conditions</Link><Link to="/privacy">Privacy Policy</Link></nav>
       </div>
       <div className="shell footer-bottom">
         <span>© {new Date().getFullYear()} {brand.name}<br />Trade Mentum FZE LLC</span>
         <div className="footer-utilities">
           <Link to="/verify">Verify a certificate</Link>
-          <img src="/visa-master-new-1.png" alt="Visa and Mastercard" width="125" height="50" />
+          <img src="/mastercard.svg" alt="Mastercard" width="62" height="48" />
         </div>
       </div>
     </footer>

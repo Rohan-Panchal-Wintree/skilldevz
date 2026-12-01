@@ -208,7 +208,7 @@ test('Standard Checkout opens with a member ID and key and waits for an admin to
   assert.equal(form.partnerId, undefined);
   assert.equal(form.paymentType, 'DB');
   assert.equal(form.paymentMode, 'CC');
-  assert.equal(form.paymentBrand, 'VISA');
+  assert.equal(form.paymentBrand, 'MC');
   const order = await models.TransactworldOrder.findOne({ attempt: form.merchantTransactionId }).lean();
   const lookup = '/api/payments/orders/' + order._id;
   assert.equal(data(await request.get(lookup).set('Cookie', buyer).expect(200)).state, 'pending');

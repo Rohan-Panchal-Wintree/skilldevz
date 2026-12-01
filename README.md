@@ -56,7 +56,7 @@ Set these values in the web service's **Environment** tab on Render. For local d
 | `TW_MERCHANT_USERNAME` | Optional GozapPay merchant login name for automatic Inquiry token renewal. Use it with the matching `TW_PARTNER_ID` |
 | `TW_LIVE_MODE_ACTIVATION` | Use `Y` for live checkout with a valid working key or `N` to pause live checkout |
 | `TW_IP_ADDRESS` | Optional IP override for local sandbox testing. Live checkout uses the shopper’s request IP |
-| `TW_PAYMENT_MODE` and `TW_PAYMENT_BRAND` | Use the values enabled for the merchant and checkout currency. The defaults are `CC` and `VISA`. GozapPay uses `MC` for Mastercard |
+| `TW_PAYMENT_MODE` and `TW_PAYMENT_BRAND` | SkillDevz uses `CC` and `MC` for Mastercard. Enable that combination for your checkout currencies in GozapPay |
 | `TW_CALLBACK_ORIGIN` | Optional public HTTPS origin for the API callbacks. Defaults to the site's configured public origin |
 | `TW_AUTH_TOKEN` | Gateway-issued Inquiry token for a short test. With a valid token, leave `TW_MERCHANT_USERNAME` blank. GozapPay tokens expire after one hour |
 

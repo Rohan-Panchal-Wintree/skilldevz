@@ -68,6 +68,9 @@ export async function seed({ studentPassword, mentorPassword, testStudentPasswor
       [{ $set: { 'prices.USD': '$prices.EUR' } }],
     )),
     Course.updateMany({ 'instructor.name': 'SkillPath Curriculum Team' }, { $set: { 'instructor.name': 'SkillDevz Curriculum Team' } }),
+    Course.updateOne({ _id: savedCourse._id, 'instructor.bio': 'The course team develops written explanations, worked examples, practical exercises, and project requirements for this demo learning path.' }, {
+      $set: { 'instructor.bio': course.instructor.bio },
+    }),
     User.updateOne({ email: 'mentor@skillpath.demo', name: 'SkillPath Mentor' }, { $set: { name: 'SkillDevz Mentor' } }),
     PracticalExercise.updateOne({ course: savedCourse._id, title: 'Your first Python program', exampleOutput: 'Welcome to SkillPath!',
       reference: 'print("Welcome to SkillPath!")' }, { $set: {

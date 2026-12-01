@@ -4,14 +4,13 @@ import { Link, useLocation } from 'react-router-dom';
 import { Empty, ErrorBox, Loading, Progress, Success } from '../components/UI';
 import { useAuth } from '../context/Auth';
 import { useData } from '../hooks/useData';
-import { coursePath, fullTitle, learnPath, time } from '../utils/format';
+import { fullTitle, learnPath, time } from '../utils/format';
 
 const ScoreChart = lazy(() => import('../components/ScoreChart'));
 export default function Dashboard() {
   const { user } = useAuth();
   const location = useLocation();
   const state = useData('/learning/dashboard');
-  const catalog = useData(state.data?.courses.length === 0 ? '/courses' : null);
   if (state.error) return <div className="shell page"><ErrorBox error={state.error} retry={state.reload} /></div>;
   if (!state.data) return <Loading>Loading your dashboard…</Loading>;
   const { courses, certificateCount, recent, completedAssessments, average } = state.data;
@@ -32,9 +31,8 @@ export default function Dashboard() {
           <Progress value={progress.percentage} /></div>
         <Link className="button primary" to={learnPath(course, progress.current)}>{progress.current ? 'Continue learning' : 'Review course'}</Link>
       </article>)}</div>
-    </> : <Empty title="Find your first course" text="Start with Python fundamentals and build toward three practical projects." icon={BookOpen}>
-      {catalog.data?.[0] ? <Link className="button primary" to={coursePath(catalog.data[0])}>View Python course</Link> :
-        <Link className="button primary" to="/courses">Browse courses</Link>}
+    </> : <Empty title="Find your first course" text="Browse the catalog and choose a subject that fits your goals." icon={BookOpen}>
+      <Link className="button primary" to="/courses">Browse courses</Link>
     </Empty>}
     <div className="dashboard-columns">
       <section className="card space-card"><h2>Recent activity</h2>

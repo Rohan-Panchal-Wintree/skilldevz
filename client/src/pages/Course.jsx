@@ -1,9 +1,9 @@
-import { Award, BookOpen, Check, ChevronDown, Clock3, CodeXml, Layers3, ListChecks, LockKeyhole, Puzzle, Terminal } from 'lucide-react';
+import { Award, ChevronDown, Clock3, Layers3, ListChecks, LockKeyhole, Puzzle, UserRound } from 'lucide-react';
 import { Link, useParams } from 'react-router-dom';
 import { CodeBlock, ErrorBox, IconList, Loading } from '../components/UI';
 import { useData } from '../hooks/useData';
 import { useCurrency } from '../context/Currency';
-import { coursePath, fullTitle, learnPath, money } from '../utils/format';
+import { learnPath, money } from '../utils/format';
 
 export function WrittenLesson({ item }) {
   return <>
@@ -27,7 +27,7 @@ export default function Course() {
   if (result.error) return <div className="shell page"><ErrorBox error={result.error} retry={result.reload} /></div>;
   if (!result.data) return <Loading>Loading course…</Loading>;
   const { course, enrolled, modules, exerciseCount, projectCount, questionCount } = result.data;
-  const specs = [[Layers3, modules.length + ' modules'], [CodeXml, exerciseCount + ' challenges']];
+  const specs = [[Layers3, modules.length + ' modules'], [ListChecks, exerciseCount + ' challenges']];
   if (projectCount) specs.push([Puzzle, projectCount + ' projects']);
   specs.push([ListChecks, questionCount + ' exam questions']);
   return <>
@@ -45,17 +45,16 @@ export default function Course() {
           {modules.map((module, index) => <details className="curriculum-module" key={module._id} open={index === 0 || undefined}>
             <summary><span className="icon-box"><Layers3 size={19} /></span><span><strong>{module.title}</strong><small>{module.description}</small></span><ChevronDown size={19} /></summary>
             <div>{module.items.map(item => <div className="curriculum-item" key={item._id}>
-              {item.preview ? <BookOpen size={18} /> : enrolled ? <Layers3 size={17} /> : <LockKeyhole size={17} />}
+              {enrolled ? <Layers3 size={17} /> : <LockKeyhole size={17} />}
               <span>{item.title}</span>
-              {item.preview ? <Link className="text-button" to={coursePath(course) + '/preview/' + item.slug}>Free preview</Link> :
-                <small>{enrolled ? (item.minutes ? item.minutes + ' min' : '') : 'Locked'}</small>}
+              <small>{enrolled ? (item.minutes ? item.minutes + ' min' : '') : 'Locked'}</small>
             </div>)}
             {module.kind === 'exam' && <div className="curriculum-item"><Award size={18} /><span>Course completion</span><small>Certificate</small></div>}</div>
           </details>)}
         </section>
         <section className="card space-card"><h2>Prerequisites</h2><IconList items={course.prerequisites} />
           <h3>Skills covered</h3><div className="tag-list">{course.skills.map(skill => <span className="pill" key={skill}>{skill}</span>)}</div></section>
-        {course.instructor && <section className="card space-card"><h2>Instructor</h2><div className="instructor"><span className="avatar"><Terminal size={19} /></span><div><h3>{course.instructor.name}</h3><small>{course.instructor.role}</small></div></div><p>{course.instructor.bio}</p></section>}
+        {course.instructor && <section className="card space-card"><h2>Instructor</h2><div className="instructor"><span className="avatar"><UserRound size={19} /></span><div><h3>{course.instructor.name}</h3><small>{course.instructor.role}</small></div></div><p>{course.instructor.bio}</p></section>}
       </div>
       <aside className="card enroll-card">
         <span className="eyebrow">COURSE ACCESS</span>
@@ -65,21 +64,4 @@ export default function Course() {
       </aside>
     </div>
   </>;
-}
-
-export function PreviewLesson() {
-  const { course, topic } = useParams();
-  const result = useData('/courses/' + course + '/preview/' + topic);
-  if (result.error) return <div className="shell page"><ErrorBox error={result.error} retry={result.reload} /></div>;
-  if (!result.data) return <Loading>Loading lesson preview…</Loading>;
-  const { topic: item, course: current, exercise } = result.data;
-  return <div className="shell page preview-page">
-    <div className="breadcrumbs"><Link to={coursePath(current)}>{fullTitle(current)}</Link> / <span>Free lesson</span></div>
-    <span className="pill">Free preview</span><h1>{item.title}</h1><p className="lead">{item.description}</p>
-    <div className="meta-line"><span><Clock3 size={17} />{item.minutes} minutes</span></div>
-    <WrittenLesson item={item} />
-    {exercise && <div className="card space-card"><h2>{exercise.title}</h2><p>{exercise.prompt}</p>
-      {exercise.exampleOutput && <CodeBlock className="output-block">{exercise.exampleOutput}</CodeBlock>}
-      <Link className="button primary" to={'/checkout/' + course}><Check size={18} /> Enroll to practise</Link></div>}
-  </div>;
 }

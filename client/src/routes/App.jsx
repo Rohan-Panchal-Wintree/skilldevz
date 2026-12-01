@@ -4,7 +4,8 @@ import { AuthProvider, useAuth } from '../context/Auth';
 import { Empty, Loading } from '../components/UI';
 import { PublicLayout, StudentLayout } from '../layouts/Shells';
 import Home from '../pages/Home';
-import Course, { PreviewLesson } from '../pages/Course';
+import About from '../pages/About';
+import Course from '../pages/Course';
 import { CourseCatalog } from '../pages/CourseCatalog';
 import { BusinessReports, BusinessReport } from '../pages/BusinessReports';
 import { AuthPage, Profile } from '../pages/AuthPages';
@@ -38,17 +39,13 @@ function Protected({ roles }) {
   return <Outlet />;
 }
 const content = {
-  about: ['About SkillDevz', 'SkillDevz helps learners turn concepts into practical skills through structured written lessons, guided coding exercises, assessments, and human mentorship. The demo course takes you from your first Python statement to three small applications.'],
   contact: ['Contact SkillDevz', 'For help with a course or practical exercise, sign in and open a mentor conversation from your dashboard. When mentors are offline, you can leave a ticket.'],
   terms: ['Terms and Conditions'],
   privacy: ['Privacy Policy'],
 };
 function Info({ name }) {
-  const settings = useData(['about', 'contact'].includes(name) ? '/settings' : null);
-  const production = settings.data?.production;
-  const [title, text] = production && name === 'about'
-    ? ['About SkillDevz', 'SkillDevz helps learners turn concepts into practical skills with written lessons, guided practice, assessments, and human mentorship. Explore the course catalog for available learning paths.']
-    : content[name];
+  const settings = useData(name === 'contact' ? '/settings' : null);
+  const [title, text] = content[name];
   return <div className="shell page narrow"><div className="section-heading"><h1>{title}</h1>{text && <p>{text}</p>}</div>
     {name === 'contact' && <div className="hero-actions">
       {settings.data?.supportEmail && <a className="button secondary" href={'mailto:' + settings.data.supportEmail}>Email customer support</a>}
@@ -70,7 +67,8 @@ export default function App() {
       <Route path="courses" element={<CourseCatalog />} />
       <Route path="courses/:course" element={<Course />} />
       <Route path="courses/coming-soon/:course" element={<LegacyCourseLink />} />
-      <Route path="courses/:course/preview/:topic" element={<PreviewLesson />} />
+      <Route path="courses/:course/preview/:topic" element={<LegacyCourseLink />} />
+      <Route path="about" element={<About />} />
       <Route path="business-reports" element={<BusinessReports />} />
       <Route path="business-reports/:report" element={<BusinessReport />} />
       <Route path="login" element={<AuthPage key="login" kind="login" />} />

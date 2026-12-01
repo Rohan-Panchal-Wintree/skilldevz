@@ -5,7 +5,7 @@ export const course = {
   outcomes: ['Write and debug clear Python programs from scratch.', 'Work with functions, collections, files, and exceptions.', 'Build three practical projects with structured feedback.', 'Earn a verifiable certificate after passing the final assessment.'],
   prerequisites: ['No prior programming experience required.', 'A web browser and time to practise.'],
   skills: ['Python', 'Problem solving', 'Data structures', 'Debugging', 'File handling', 'Project development'],
-  instructor: { name: 'SkillDevz Curriculum Team', role: 'Python course authors', bio: 'The course team develops written explanations, worked examples, practical exercises, and project requirements for this demo learning path.' },
+  instructor: { name: 'SkillDevz Curriculum Team', role: 'Python course authors', bio: 'The course team develops lessons, worked examples, exercises, and projects for the Python course.' },
 };
 
 export const modules = [

@@ -57,9 +57,7 @@ test('a new learner can finish the demo course and verify a PDF certificate', { 
   assert.equal(catalog.projectCount, 3);
   assert.equal(catalog.questionCount, 25);
   assert.equal(catalog.passingScore, 70);
-  const preview = getData(await guest.get('/api/courses/' + course + '/preview/what-is-programming').expect(200));
-  assert.equal(preview.topic.title, 'What Is Programming?');
-  assert.match(preview.topic.sections[0].body, /shopping cart/);
+  await guest.get('/api/courses/' + course + '/preview/what-is-programming').expect(404);
   await guest.get('/api/courses/' + course + '/preview/variables-and-data-types').expect(404);
   await guest.get(first).expect(401);
   await guest.post('/api/checkout/' + course).send(approved()).expect(401);
@@ -229,7 +227,7 @@ test('the analytics course has its own paid enrollment, assessments, and certifi
   const details = getData(await guest.get('/api/courses/' + slug).expect(200));
   assert.equal(details.topicCount, 4);
   assert.equal(details.questionCount, 8);
-  await guest.get('/api/courses/' + slug + '/preview/' + analytics.lessons[0].slug).expect(200);
+  await guest.get('/api/courses/' + slug + '/preview/' + analytics.lessons[0].slug).expect(404);
   await learner.post('/api/auth/register').send({
     ...student, email: 'analytics-learner@example.test', confirmPassword: student.password,
   }).expect(201);
@@ -326,7 +324,7 @@ test('the ten-course catalog preserves independent EUR, AED and USD prices throu
   for (const { course: { slug }, lessons } of catalogueCourses) {
     const details = getData(await guest.get('/api/courses/' + slug).expect(200));
     assert.equal(details.topicCount, lessons.length);
-    await guest.get('/api/courses/' + slug + '/preview/' + lessons[0].slug).expect(200);
+    await guest.get('/api/courses/' + slug + '/preview/' + lessons[0].slug).expect(404);
   }
   const course = catalog.find(item => item.slug === 'workplace-communication');
   await models.Course.updateOne({ _id: course._id }, { $unset: { prices: 1 }, $set: { currency: 'USD', price: 2900 } });

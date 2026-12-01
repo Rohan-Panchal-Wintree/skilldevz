@@ -12,7 +12,7 @@ const credentials = z.object({ email, password });
 const register = credentials.extend({ name, confirmPassword: z.string() })
   .refine(value => value.password === value.confirmPassword, 'The passwords must match.');
 
-export function authRoutes(session, chat, recover, production = false) {
+export function authRoutes(session, chat, recover) {
   const router = Router();
   router.post('/register', async (req, res) => {
     const fields = input(register, req);
@@ -32,8 +32,7 @@ export function authRoutes(session, chat, recover, production = false) {
   router.post('/forgot-password', (req, res) => {
     const fields = input(z.object({ email }), req);
     if (!recover) {
-      return ok(res, { message: production ? 'Password recovery is currently unavailable. Contact support for help.' :
-        'This demo does not send reset emails. You can register a new account or sign in with the demo account listed in the project README.' });
+      return ok(res, { message: 'Password recovery is currently unavailable. Contact support for help.' });
     }
     void recover(fields.email).catch(error => console.error('Password recovery delivery failed', error.code ?? error.name));
     ok(res, { message: 'If the address is associated with an account, you’ll get an email with reset instructions.' });
